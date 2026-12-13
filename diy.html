@@ -185,6 +185,12 @@ body.admin #adminMenuBtn{display:flex;}
   <div class="grid-list" id="diyGrid"></div>
 </div>
 
+<div class="page" id="page-share">
+  <button class="back-btn" onclick="leaveShare()">← 返回</button>
+  <h1 id="shareTitle">分享内容</h1>
+  <div class="grid-list" id="shareGrid"></div>
+</div>
+
 <div class="page" id="page-official-list">
   <button class="back-btn" onclick="goPage('page-home')">← 返回</button>
   <h1>官方公告</h1>
@@ -458,7 +464,7 @@ async function loadOfficialList(){
   var box=$("officialList");
   box.innerHTML='<div class="empty">加载中...</div>';
   var r=await supabaseClient.from("official_posts").select("*").order("created_at",{ascending:false}).limit(100);
-  if(r.error){box.innerHTML='<div class="empty">加载失败: '+escapeHtml(r.error.message)+'</div>';return;}
+  if(r.error){box.innerHTML='<div class="empty">无法连接服务器，请稍后重试'+escapeHtml(r.error.message)+'</div>';return;}
   if(!r.data||r.data.length===0){box.innerHTML='<div class="empty">官方还没有发布任何内容</div>';return;}
   box.innerHTML=r.data.map(function(p){
     var body="";
@@ -516,7 +522,7 @@ async function loadGameItems(game, keyword){
   showLoading("加载中...");
   var res = await supabaseClient.from("diy").select("*").eq("game", game).eq("status", "approved").order("is_pinned", {ascending:false}).order("created_at", {ascending:false});
   hideLoading();
-  if(res.error){$("diyGrid").innerHTML = '<div class="empty">加载失败</div>';return;}
+  if(res.error){$("diyGrid").innerHTML = '<div class="empty">无法连接服务器，请稍后重试</div>';return;}
   var items = res.data || [];
   items.forEach(function(it,i){it.position = i+1;});
   if(items.length > 0){
@@ -625,7 +631,52 @@ async function doShare(id){
   openModal("shareModal");
 }
 function copyShareLink(){var input = $("shareLink");input.select();input.setSelectionRange(0, 99999);try{if(navigator.clipboard && navigator.clipboard.writeText){navigator.clipboard.writeText(input.value).then(function(){toast("已复制");closeModal("shareModal");});}else{document.execCommand("copy");toast("已复制");closeModal("shareModal");}}catch(e){document.execCommand("copy");toast("已复制");closeModal("shareModal");}}
-async function handleShareLink(){var params = new URLSearchParams(window.location.search);var token = params.get("share");if(!token)return;var res = await supabaseClient.from("diy_shares").select("*").eq("token",token).maybeSingle();if(!res.data){toast("链接无效或已过期");return;}var share = res.data;if(new Date(share.expires_at) < new Date()){toast("链接已过期");return;}currentGame = share.game;$("gameTitle").textContent = share.game;goPage("page-game");await loadGameItems(share.game, "");setTimeout(function(){var card = document.querySelector('.diy-card[data-id="'+share.diy_id+'"]');if(card){card.scrollIntoView({behavior:"smooth",block:"center"});card.style.outline="3px solid #0a6cff";}}, 400);}
+async function handleShareLink(){
+  var params = new URLSearchParams(window.location.search);
+  var token = params.get("share");
+  if(!token)return;
+  var res = await supabaseClient.from("diy_shares").select("*").eq("token",token).maybeSingle();
+  if(!res.data){toast("链接无效或已过期");return;}
+  var share = res.data;
+  if(new Date(share.expires_at) < new Date()){toast("链接已过期");return;}
+  var ir = await supabaseClient.from("diy").select("*").eq("id",share.diy_id).maybeSingle();
+  if(!ir.data){toast("内容不存在");return;}
+  renderSharePage(ir.data);
+}
+
+function renderSharePage(item){
+  $("shareTitle").textContent = item.name || "分享内容";
+  var tags = "";
+  if(item.is_pinned)tags += '<span class="d-tag tag-pin">置顶</span>';
+  if(item.is_official)tags += '<span class="d-tag tag-official">官方推荐</span>';
+  var avatarHTML = item.uploader_avatar ? '<img src="'+escapeHtml(item.uploader_avatar)+'">' : escapeHtml((item.uploader_name || "?").charAt(0).toUpperCase());
+  var badgeHTML = getBadgeHTML(item.uploader_badge, item.uploader_badge_text);
+  var imgHTML = item.image_url ? '<img class="diy-img" src="'+escapeHtml(item.image_url)+'">' : "";
+  var textHTML = (!item.image_url && item.text_content) ? '<div class="d-text">'+escapeHtml(item.text_content)+'</div>' : "";
+  var html = '<div class="diy-card" data-id="'+item.id+'">';
+  html += '<div class="diy-head">';
+  html += '<div class="diy-avatar">'+avatarHTML+'</div>';
+  html += '<div class="diy-userinfo"><div class="diy-username">'+escapeHtml(item.uploader_name || "匿名")+badgeHTML+'</div><div class="diy-time">'+fmtTime(item.created_at)+'</div></div>';
+  html += '</div>';
+  html += '<div class="d-title">'+escapeHtml(item.name)+tags+'</div>';
+  html += '<div class="d-game">'+escapeHtml(item.game)+'</div>';
+  html += imgHTML + textHTML;
+  html += '<div class="diy-actions">';
+  html += '<div class="act'+(likesCache[item.id]?' liked':'')+'" data-like="'+item.id+'"><span class="heart">'+(likesCache[item.id]?'❤️':'🤍')+'</span><span class="like-count">'+(item.likes||0)+'</span></div>';
+  html += '<div class="act" data-comment="'+item.id+'">💬 <span>'+(item.comments_count||0)+'</span></div>';
+  html += '</div>';
+  html += '</div>';
+  $("shareGrid").innerHTML = html;
+  var grid = $("shareGrid");
+  grid.querySelectorAll("[data-like]").forEach(function(el){el.addEventListener("click", function(){var id = parseInt(el.getAttribute("data-like"),10);toggleLike(id, el);});});
+  grid.querySelectorAll("[data-comment]").forEach(function(el){el.addEventListener("click", function(){var id = parseInt(el.getAttribute("data-comment"),10);openCommentModal(id);});});
+  goPage("page-share");
+}
+
+function leaveShare(){
+  var url = window.location.href.split("?")[0].split("#")[0];
+  window.location.href = url;
+}
 
 function closeAdminMenu(){$("adminMenu").classList.remove("show");currentAdminItemId = null;}
 $("adminMenu").addEventListener("click", function(e){if(e.target === $("adminMenu"))closeAdminMenu();});
@@ -638,7 +689,7 @@ $("pickTxtBtn").addEventListener("click", function(){$("txtInput").click();});
 $("imgInput").addEventListener("change", function(){var f = this.files[0];if(!f)return;$("upText").value = "";});
 $("txtInput").addEventListener("change", function(){var f = this.files[0];if(!f)return;var reader = new FileReader();reader.onload = function(e){$("upText").value = e.target.result;};reader.readAsText(f);});
 
-function compressImage(file, maxSize, quality){return new Promise(function(resolve, reject){var reader = new FileReader();reader.onerror = function(){reject(new Error("读取失败"));};reader.onload = function(e){var img = new Image();img.onerror = function(){reject(new Error("解析失败"));};img.onload = function(){var w = img.width, h = img.height;if(w > h && w > maxSize){h = Math.round(h * maxSize / w); w = maxSize;}else if(h > w && h > maxSize){w = Math.round(w * maxSize / h); h = maxSize;}else if(w === h && w > maxSize){w = h = maxSize;}var canvas = document.createElement("canvas");canvas.width = w;canvas.height = h;var ctx = canvas.getContext("2d");ctx.drawImage(img, 0, 0, w, h);canvas.toBlob(function(blob){if(blob)resolve(blob);else reject(new Error("压缩失败"));}, "image/jpeg", quality);};img.src = e.target.result;};reader.readAsDataURL(file);});}
+function compressImage(file, maxSize, quality){return new Promise(function(resolve, reject){var reader = new FileReader();reader.onerror = function(){reject(new Error("无法连接服务器，请稍后重试"));};reader.onload = function(e){var img = new Image();img.onerror = function(){reject(new Error("解析失败"));};img.onload = function(){var w = img.width, h = img.height;if(w > h && w > maxSize){h = Math.round(h * maxSize / w); w = maxSize;}else if(h > w && h > maxSize){w = Math.round(w * maxSize / h); h = maxSize;}else if(w === h && w > maxSize){w = h = maxSize;}var canvas = document.createElement("canvas");canvas.width = w;canvas.height = h;var ctx = canvas.getContext("2d");ctx.drawImage(img, 0, 0, w, h);canvas.toBlob(function(blob){if(blob)resolve(blob);else reject(new Error("压缩失败"));}, "image/jpeg", quality);};img.src = e.target.result;};reader.readAsDataURL(file);});}
 function safeFileName(original){var ext = String(original||"").split(".").pop().toLowerCase();if(!/^[a-z0-9]+$/.test(ext))ext = "jpg";return Date.now() + "_" + Math.random().toString(36).slice(2,10) + "." + ext;}
 
 $("submitUpload").addEventListener("click", async function(){
@@ -693,7 +744,7 @@ async function loadReview(){
   var res = await supabaseClient.from("diy").select("*").eq("status", "pending").order("created_at", {ascending:true});
   hideLoading();
   var grid = $("reviewGrid");
-  if(res.error){grid.innerHTML = '<div class="empty">加载失败</div>';return;}
+  if(res.error){grid.innerHTML = '<div class="empty">无法连接服务器，请稍后重试</div>';return;}
   if(!res.data || res.data.length === 0){grid.innerHTML = '<div class="empty">暂无待审核内容</div>';return;}
   grid.innerHTML = res.data.map(function(item){
     var img = item.image_url ? '<img src="' + escapeHtml(item.image_url) + '">' : "";
@@ -712,7 +763,7 @@ async function loadVerifyReview(){
   var res = await supabaseClient.from("verify_requests").select("*").eq("status","pending").order("created_at",{ascending:true});
   hideLoading();
   var grid = $("verifyReviewGrid");
-  if(res.error){grid.innerHTML = '<div class="empty">加载失败</div>';return;}
+  if(res.error){grid.innerHTML = '<div class="empty">无法连接服务器，请稍后重试</div>';return;}
   if(!res.data || res.data.length === 0){grid.innerHTML = '<div class="empty">暂无待审核认证</div>';return;}
   var badgeNameMap = {z:"10万粉认证",s:"百万粉认证",a:"企业认证"};
   grid.innerHTML = res.data.map(function(item){
@@ -741,7 +792,7 @@ async function loadReportReview(){
   var res = await supabaseClient.from("reports").select("*").eq("status","pending").order("created_at",{ascending:true});
   hideLoading();
   var grid = $("reportReviewGrid");
-  if(res.error){grid.innerHTML = '<div class="empty">加载失败: ' + escapeHtml(res.error.message) + '</div>';return;}
+  if(res.error){grid.innerHTML = '<div class="empty">无法连接服务器，请稍后重试' + escapeHtml(res.error.message) + '</div>';return;}
   if(!res.data || res.data.length === 0){grid.innerHTML = '<div class="empty">暂无待审核举报</div>';return;}
   grid.innerHTML = res.data.map(function(item){
     return '<div class="review-card">' +
@@ -780,7 +831,7 @@ async function loadPvz2Review(){
   var res = await supabaseClient.from("pvz2_maps").select("*").eq("status","pending").order("created_at",{ascending:true});
   hideLoading();
   var grid = $("pvz2ReviewGrid"); 
-  if(res.error){grid.innerHTML = '<div class="empty">加载失败</div>';return;}
+  if(res.error){grid.innerHTML = '<div class="empty">无法连接服务器，请稍后重试</div>';return;}
   if(!res.data || res.data.length === 0){grid.innerHTML = '<div class="empty">暂无待审核地图</div>';return;}
   grid.innerHTML = res.data.map(function(item){
     var fileLink = item.source_url ? '<a href="'+item.source_url+'" target="_blank" style="color:#0a6cff;text-decoration:underline;">点击查看源代码文件</a>' : '未上传文件';
@@ -832,7 +883,7 @@ async function doBan(){
   var reason = $("banReason").value.trim() || "违反社区规范";
   var status = $("banStatus");
   if(isNaN(days) || days < 0){status.textContent="请输入有效的天数（0 表示永久）";status.style.color="#ef4444";return;}
-  if(!pendingBanTargetUid){status.textContent="无法获取被举报用户";status.style.color="#ef4444";return;}
+  if(!pendingBanTargetUid){status.textContent="无法连接服务器，请稍后重试";status.style.color="#ef4444";return;}
   status.textContent="处理中...";status.style.color="#94a3b8";
 
   var banType = days === 0 ? "permanent" : (days + "day");

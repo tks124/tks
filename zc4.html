@@ -277,7 +277,7 @@
             .order("created_at", { ascending: false });
 
         if (error) {
-            list.innerHTML = '<div class="empty">加载失败: ' + escapeHtml(error.message) + '</div>';
+            list.innerHTML = '<div class="empty">无法连接服务器，请稍后重试' + escapeHtml(error.message) + '</div>';
             return;
         }
         if (!data || data.length === 0) {

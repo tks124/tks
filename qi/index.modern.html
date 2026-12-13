@@ -367,7 +367,7 @@ table.lb tr:first-child td{color:#ffd97a}
   function loadAt(i) {
     if (window.supabase && window.supabase.createClient) { _resolve(true); return; }
     if (i >= SOURCES.length) {
-      window.__sbLoadError = 'supabase-js 所有 CDN 源均加载失败';
+      window.__sbLoadError = 'supabase-js 所有 CDN 源均无法连接服务器，请稍后重试';
       if (window.console && console.error) console.error(window.__sbLoadError);
       _resolve(false); return;
     }
@@ -2830,7 +2830,7 @@ async function loadLeaderboard() {
         <td class="mono" style="color:#cfe0ff">${o.pts}</td></tr>`).join('') + '</tbody></table>' +
       '<div class="hint-txt" style="margin-top:8px">积分 = 胜×3 + 和×1 · 每周一 00:00 重置</div>';
   } catch (e) {
-    box.innerHTML = '<div class="hint-txt">读取失败：' + escapeHtml(e.message || e) + '</div>';
+    box.innerHTML = '<div class="hint-txt">无法连接服务器，请稍后重试' + escapeHtml(e.message || e) + '</div>';
   }
 }
 
