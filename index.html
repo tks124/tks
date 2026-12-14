@@ -68,7 +68,7 @@
     
     window.__supabaseReady = new Promise(function (resolve) {
       window.__loadLib('@supabase/supabase-js@2/dist/umd/supabase.js', function (ok) {
-        if (!ok || !window.supabase) { console.error('supabase-js 所有 CDN 源均无法连接服务器，请稍后重试'); resolve(false); }
+        if (!ok || !window.supabase) { console.error('无法连接服务器，请稍后重试'); resolve(false); }
         else { resolve(true); }
       });
       window.__loadLib('crypto-js@4.2.0/crypto-js.min.js');

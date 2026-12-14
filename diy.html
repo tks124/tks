@@ -464,7 +464,7 @@ async function loadOfficialList(){
   var box=$("officialList");
   box.innerHTML='<div class="empty">加载中...</div>';
   var r=await supabaseClient.from("official_posts").select("*").order("created_at",{ascending:false}).limit(100);
-  if(r.error){box.innerHTML='<div class="empty">无法连接服务器，请稍后重试'+escapeHtml(r.error.message)+'</div>';return;}
+  if(r.error){box.innerHTML='<div class="empty">无法连接服务器，请稍后重试'</div>';return;}
   if(!r.data||r.data.length===0){box.innerHTML='<div class="empty">官方还没有发布任何内容</div>';return;}
   box.innerHTML=r.data.map(function(p){
     var body="";
@@ -689,7 +689,7 @@ $("pickTxtBtn").addEventListener("click", function(){$("txtInput").click();});
 $("imgInput").addEventListener("change", function(){var f = this.files[0];if(!f)return;$("upText").value = "";});
 $("txtInput").addEventListener("change", function(){var f = this.files[0];if(!f)return;var reader = new FileReader();reader.onload = function(e){$("upText").value = e.target.result;};reader.readAsText(f);});
 
-function compressImage(file, maxSize, quality){return new Promise(function(resolve, reject){var reader = new FileReader();reader.onerror = function(){reject(new Error("无法连接服务器，请稍后重试"));};reader.onload = function(e){var img = new Image();img.onerror = function(){reject(new Error("解析失败"));};img.onload = function(){var w = img.width, h = img.height;if(w > h && w > maxSize){h = Math.round(h * maxSize / w); w = maxSize;}else if(h > w && h > maxSize){w = Math.round(w * maxSize / h); h = maxSize;}else if(w === h && w > maxSize){w = h = maxSize;}var canvas = document.createElement("canvas");canvas.width = w;canvas.height = h;var ctx = canvas.getContext("2d");ctx.drawImage(img, 0, 0, w, h);canvas.toBlob(function(blob){if(blob)resolve(blob);else reject(new Error("压缩失败"));}, "image/jpeg", quality);};img.src = e.target.result;};reader.readAsDataURL(file);});}
+function compressImage(file, maxSize, quality){return new Promise(function(resolve, reject){var reader = new FileReader();reader.onerror = function(){reject(new Error("无法连接服务器，请稍后重试"));};reader.onload = function(e){var img = new Image();img.onerror = function(){reject(new Error("无法连接服务器，请稍后重试"));};img.onload = function(){var w = img.width, h = img.height;if(w > h && w > maxSize){h = Math.round(h * maxSize / w); w = maxSize;}else if(h > w && h > maxSize){w = Math.round(w * maxSize / h); h = maxSize;}else if(w === h && w > maxSize){w = h = maxSize;}var canvas = document.createElement("canvas");canvas.width = w;canvas.height = h;var ctx = canvas.getContext("2d");ctx.drawImage(img, 0, 0, w, h);canvas.toBlob(function(blob){if(blob)resolve(blob);else reject(new Error("无法连接服务器，请稍后重试"));}, "image/jpeg", quality);};img.src = e.target.result;};reader.readAsDataURL(file);});}
 function safeFileName(original){var ext = String(original||"").split(".").pop().toLowerCase();if(!/^[a-z0-9]+$/.test(ext))ext = "jpg";return Date.now() + "_" + Math.random().toString(36).slice(2,10) + "." + ext;}
 
 $("submitUpload").addEventListener("click", async function(){
@@ -792,7 +792,7 @@ async function loadReportReview(){
   var res = await supabaseClient.from("reports").select("*").eq("status","pending").order("created_at",{ascending:true});
   hideLoading();
   var grid = $("reportReviewGrid");
-  if(res.error){grid.innerHTML = '<div class="empty">无法连接服务器，请稍后重试' + escapeHtml(res.error.message) + '</div>';return;}
+  if(res.error){grid.innerHTML = '<div class="empty">无法连接服务器，请稍后重试'</div>';return;}
   if(!res.data || res.data.length === 0){grid.innerHTML = '<div class="empty">暂无待审核举报</div>';return;}
   grid.innerHTML = res.data.map(function(item){
     return '<div class="review-card">' +
