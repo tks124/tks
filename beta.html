@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>测试版 — 太空杀124 令牌</title>
+<link rel="stylesheet" href="token-colors.css">
+<style>
+  .beta-list{display:flex;flex-direction:column;gap:16px;margin-top:8px}
+  .beta-item{
+    display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;
+    background:var(--grad-card),var(--card);
+    border:1px solid var(--border);border-radius:var(--radius);
+    padding:20px 22px;transition:transform .2s ease,border-color .2s ease,box-shadow .2s ease;
+  }
+  .beta-item:hover{transform:translateY(-2px);border-color:var(--border-strong);box-shadow:0 16px 36px rgba(0,0,0,.28)}
+  .beta-name{font-size:17px;font-weight:600}
+  .beta-meta{margin-top:6px;color:var(--muted);font-size:13px}
+  .beta-tag{
+    display:inline-block;margin-left:8px;padding:2px 9px;border-radius:999px;
+    border:1px solid var(--border-soft);background:var(--fill-3);
+    color:var(--indigo-300);font-size:12px;vertical-align:middle;
+  }
+  .beta-note{
+    margin-top:28px;padding:16px 20px;border-radius:12px;
+    border:1px solid var(--border-mid);background:var(--fill-1);
+    color:var(--muted);font-size:14px;text-align:center;
+  }
+  .beta-empty{color:var(--muted);font-size:15px;padding:24px 0;text-align:center}
+</style>
+</head>
+<body>
+<header class="site-header">
+  <div class="container nav-inner">
+    <a class="brand" href="令牌介绍.html">
+      <span class="brand-mark">S</span>
+      <span class="brand-name">太空杀124官方</span>
+    </a>
+    <nav class="nav-links">
+      <a href="令牌介绍.html">首页</a>
+      <a href="令牌介绍.html#features">功能特性</a>
+      <a href="令牌介绍.html#download">下载</a>
+      <a href="beta.html">测试版</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <section class="hero" style="padding:72px 0 40px">
+    <div class="container">
+      <span class="badge">测试版</span>
+      <h1>最新<span class="grad">测试版</span></h1>
+      <p class="lead">这里按时间从新到旧列出所有测试版，最新的在最上面。</p>
+    </div>
+  </section>
+
+  <section style="padding:0 0 72px">
+    <div class="container">
+      <div class="beta-list" id="beta-list">
+        <div class="beta-empty">正在加载测试版列表…</div>
+      </div>
+      <div class="beta-note">测试版可能含有未知bug</div>
+    </div>
+  </section>
+</main>
+
+<footer class="footer">
+  <div class="container">
+    <div class="copyright">
+      <span>© 2020~今 太空杀124 保留所有权利。</span>
+      <span>本页面未经许可不得复制、转载或用于商业用途，同时软件禁止随意转载。</span>
+    </div>
+  </div>
+</footer>
+
+<script>
+const FALLBACK = [
+  {
+    tag_name: "v1.9.2-beta",
+    name: "令牌 1.9.2 测试版",
+    published_at: "2026-12-26T01:28:38Z",
+    html_url: "https://github.com/tks124/tks/releases/tag/v1.9.2-beta",
+    assets: [
+      { name: "dongtai_lingpai_36.apk", browser_download_url: "https://github.com/tks124/tks/releases/download/v1.9.2-beta/dongtai_lingpai_36.apk", size: 1759514 }
+    ]
+  }
+];
+
+function fmtDate(s){
+  if(!s) return "";
+  const d = new Date(s);
+  if(isNaN(d.getTime())) return "";
+  const p = n => String(n).padStart(2,"0");
+  return d.getFullYear() + "-" + p(d.getMonth()+1) + "-" + p(d.getDate());
+}
+function fmtSize(n){
+  if(!n) return "";
+  return (n/1024/1024).toFixed(2) + " MB";
+}
+function esc(s){
+  return String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
+
+function render(list){
+  const box = document.getElementById("beta-list");
+  if(!list || !list.length){
+    box.innerHTML = '<div class="beta-empty">暂无测试版</div>';
+    return;
+  }
+  box.innerHTML = list.map(function(r){
+    const apk = (r.assets || []).find(a => /\.apk$/i.test(a.name || "")) || (r.assets || [])[0];
+    const dl = apk ? '<a class="btn btn-primary" href="' + esc(apk.browser_download_url) + '">下载 ' + esc(apk.name) + '</a>' : "";
+    const meta = [fmtDate(r.published_at), apk ? fmtSize(apk.size) : ""].filter(Boolean).join(" · ");
+    return '<article class="beta-item">' +
+      '<div><div class="beta-name">' + esc(r.name || r.tag_name) + '<span class="beta-tag">' + esc(r.tag_name) + '</span></div>' +
+      '<div class="beta-meta">' + esc(meta) + '</div></div>' + dl + '</article>';
+  }).join("");
+}
+
+async function load(){
+  try{
+    const res = await fetch("https://api.github.com/repos/tks124/tks/releases?per_page=100", {cache:"no-store"});
+    if(!res.ok) throw new Error("failed");
+    const all = await res.json();
+    const betas = all.filter(r => r.prerelease && !r.draft)
+      .sort((a,b) => new Date(b.published_at) - new Date(a.published_at));
+    render(betas.length ? betas : FALLBACK);
+  }catch(e){
+    render(FALLBACK);
+  }
+}
+load();
+</script>
+</body>
+</html>
